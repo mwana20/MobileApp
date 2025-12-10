@@ -1,0 +1,102 @@
+@page "/transactiondetails/{TransactionId:int}"
+@layout MainLayout
+
+@using GoalGrower.Data
+@using GoalGrower.Models
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+
+@inject AuthenticationStateProvider AuthStateProvider
+@inject UserManager<UserModel> UserManager
+@inject AppDbContext Db
+@inject NavigationManager Nav
+
+<PageTitle>Goal Grower - Transaction Details</PageTitle>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <p style="color:red">@errorMessage</p>
+}
+else if (transaction == null)
+{
+    <p>Loading transaction...</p>
+}
+else
+{
+    <h1>Transaction Details</h1>
+
+    <div class="details-container">
+        <div class="detail">
+            <p>Goal:</p>
+            <p>@transaction.Goal?.GoalName</p>
+        </div>
+
+        <div class="detail">
+            <p>Date:</p>
+            <p>@transaction.TransactionDate.ToShortDateString()</p>
+        </div>
+
+        <div class="detail">
+            <p>Type:</p>
+            <p>@transaction.TransactionType</p>
+        </div>
+
+        <div class="detail">
+            <p>Amount:</p>
+            <p>@transaction.TransactionAmount.ToString("C")</p>
+        </div>
+
+        <div class="detail">
+            <p>Description:</p>
+            <p>@transaction.TransactionDescription</p>
+        </div>
+
+        <div class="icon-container">
+            <a href="/edittransaction/@transaction.TransactionId">
+                <img src="/images/edit-icon.png" alt="edit icon" class="icon" />
+            </a>
+            <a href="/deletetransaction/@transaction.TransactionId">
+                <img src="/images/delete-icon.png" alt="delete icon" class="icon" />
+            </a>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int TransactionId { get; set; }
+
+    private TransactionModel? transaction;
+    private string errorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Get signed-in user
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = await UserManager.GetUserAsync(authState.User);
+
+            if (user == null)
+            {
+                errorMessage = "You must be signed in to view this transaction.";
+                return;
+            }
+
+            // Load the transaction, include the goal, ensure it belongs to the user
+            transaction = await Db.Transactions
+            .Include(t => t.Goal)
+            .FirstOrDefaultAsync(t => t.TransactionId == TransactionId && t.UserId == user.Id);
+
+            if (transaction == null)
+            {
+                errorMessage = "Transaction not found or you do not have access.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading transaction: {ex.Message}";
+        }
+    }
+}

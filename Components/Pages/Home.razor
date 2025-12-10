@@ -1,0 +1,65 @@
+﻿@* @page "/"
+@layout NoNavLayout
+@using GoalGrower.Models
+@using GoalGrower.Data
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext DbContext
+@inject NavigationManager Navigation
+
+<PageTitle>Goal Grower - Home Page</PageTitle>
+
+<img src="images/logo.png" alt="Goal Grower Logo" width="500" height="500" class="logo" />
+<h1>Goal Grower</h1>
+
+<EditForm FormName="LoginForm" Model="@loginModel" OnValidSubmit="HandleLogin">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div>
+        <label>Username</label>
+        <InputText @bind-Value="loginModel.Username" type="text" placeholder="YourUsername1" />
+    </div>
+
+    <div>
+        <label>Password</label>
+        <InputText @bind-Value="loginModel.Password" type="password" placeholder="Password" />
+    </div>
+
+    <div class="remember-me">
+        <InputCheckbox @bind-Value="loginModel.RememberMe" />
+        <label>Remember Me</label>
+    </div>
+
+    <button type="submit">Sign In</button>
+
+    <p>New to Goal Grower? <a href="/add-user">Register Here.</a></p>
+</EditForm>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <p style="color:red">@errorMessage</p>
+}
+
+@code {
+    private LoginModel loginModel { get; set; } = new LoginModel();
+    private string? errorMessage;
+
+    private async Task HandleLogin()
+    {
+        errorMessage = null;
+
+        // Look up the user by username
+        var user = await DbContext.Users
+            .FirstOrDefaultAsync(u => u.Email == loginModel.Email);
+
+        if (user != null && PasswordHelper.VerifyPassword(loginModel.Password, user.Password))
+        {
+            // Successful login
+            Navigation.NavigateTo("/dashboard");
+        }
+        else
+        {
+            errorMessage = "Invalid username or password.";
+        }
+    }
+} *@

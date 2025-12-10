@@ -1,0 +1,115 @@
+@page "/editgoal/{GoalId:int}"
+@layout MainLayout
+
+@using GoalGrower.Data
+@using GoalGrower.Models
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+
+@inject AuthenticationStateProvider AuthStateProvider
+@inject UserManager<UserModel> UserManager
+@inject AppDbContext Db
+@inject NavigationManager Nav
+
+<PageTitle>Goal Grower - Edit Goal Details</PageTitle>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <p style="color:red">@errorMessage</p>
+}
+else if (goal == null)
+{
+    <p>Loading goal...</p>
+}
+else
+{
+    <h1>Edit Goal Details</h1>
+
+    <EditForm Model="goal" OnValidSubmit="HandleEditGoal">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="form-group">
+            <label>Goal Name</label>
+            <InputText class="form-input" @bind-Value="goal.GoalName" />
+        </div>
+
+        <div class="form-group">
+            <label>Description</label>
+            <InputText class="form-input" @bind-Value="goal.GoalDescription" />
+        </div>
+
+        <div class="form-group">
+            <label>Goal Amount</label>
+            <InputNumber class="form-input" @bind-Value="goal.GoalAmount" />
+        </div>
+
+        <div class="form-group">
+            <label>Completion Date</label>
+            <InputDate class="form-input" @bind-Value="goal.CompletionDate" />
+        </div>
+
+        <div class="form-button-options">
+            <button type="submit" class="save-button">Save Changes</button>
+            <a class="cancel-button" href="/goaldetails/@GoalId">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int GoalId { get; set; }
+
+    private GoalModel? goal;
+    private string errorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // ------------------------
+            // 🔐 Get logged-in user
+            // ------------------------
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+
+            if (!user.Identity?.IsAuthenticated ?? false)
+            {
+                errorMessage = "You must be logged in to access this page.";
+                return;
+            }
+
+            var userId = UserManager.GetUserId(user);
+
+            // ------------------------
+            // 🔐 Load ONLY a goal owned by this user
+            // ------------------------
+            goal = await Db.Goals
+            .AsTracking()
+            .FirstOrDefaultAsync(g => g.GoalId == GoalId && g.UserId == userId);
+
+            if (goal == null)
+            {
+                errorMessage = "Goal not found or you do not have permission to edit this goal.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading goal: {ex.Message}";
+        }
+    }
+
+    private async Task HandleEditGoal()
+    {
+        try
+        {
+            await Db.SaveChangesAsync();
+            Nav.NavigateTo($"/goaldetails/{GoalId}");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error saving goal: {ex.Message}";
+        }
+    }
+}
